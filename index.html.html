@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hotel TV - Cinematic Home & Functional QR Deep Links</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #000; display: flex; flex-direction: column; 
+    align-items: center; justify-content: center; min-height: 100vh; 
+    font-family: 'Inter', sans-serif; gap: 20px; overflow: hidden;
+  }
+
+  /* --- LIENZO PRINCIPAL --- */
+  .tv-frame {
+    width: 100%; max-width: 1200px; aspect-ratio: 16/9;
+    background: #0a0a0c; position: relative; overflow: hidden;
+    border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.9);
+    perspective: 1200px;
+  }
+
+  /* --- CAPA 1: INTERFAZ CINEMÁTICA --- */
+  .main-ui-layer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transition: transform 0.8s cubic-bezier(0.25, 1, 0.3, 1), 
+                opacity 0.8s cubic-bezier(0.25, 1, 0.3, 1),
+                filter 0.8s ease;
+    transform-origin: top center;
+  }
+  .tv-frame.hub-open .main-ui-layer {
+    transform: scale(0.92) translateY(-3%);
+    opacity: 0.5; filter: blur(8px); pointer-events: none;
+  }
+
+  .bg-image {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; z-index: 1; opacity: 0.85; transition: opacity 1s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .vignette {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.1) 60%),
+                linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 30%);
+  }
+
+  /* Header */
+  .header {
+    position: absolute; top: 5%; left: 5%; right: 5%; z-index: 3;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .logo { font-size: 16px; font-weight: 600; color: #fff; letter-spacing: 0.2em; text-transform: uppercase; }
+  .room-info { text-align: right; }
+  .time { font-size: 32px; font-weight: 300; color: #fff; letter-spacing: 0.05em; }
+  .guest { font-size: 11px; color: #aaa; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+
+  /* Ghost Widget Promocional */
+  .promo-widget {
+    position: absolute; right: 5%; top: 22%; z-index: 3;
+    background: linear-gradient(135deg, rgba(20,20,20,0.8), rgba(10,10,10,0.6));
+    backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+    border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 16px; width: 300px;
+    display: flex; gap: 14px; align-items: center;
+    opacity: 0; transform: translateX(20px); transition: all 1s ease;
+  }
+  .promo-widget.show { opacity: 1; transform: translateX(0); }
+  .promo-text { display: flex; flex-direction: column; gap: 6px; flex: 1;}
+  .promo-greeting { font-size: 11px; color: #c8a94a; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; display: flex; align-items: center; gap: 6px;}
+  .promo-title { font-size: 13px; color: #fff; line-height: 1.4; font-weight: 300;}
+  .promo-qr { width: 48px; height: 48px; background: #fff; padding: 4px; border-radius: 6px; flex-shrink: 0; }
+
+  /* Dock de Apps */
+  .app-launcher {
+    position: absolute; bottom: 12%; left: 0; right: 0; z-index: 3;
+    display: flex; flex-direction: column; align-items: center; gap: 20px;
+  }
+  .launcher-title { font-size: 14px; font-weight: 300; color: #ccc; letter-spacing: 0.1em; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+  .dock { display: flex; gap: 20px; align-items: center; }
+  .app-btn {
+    width: 80px; height: 80px; border-radius: 20px;
+    background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3); position: relative;
+  }
+  .app-btn::after {
+    content: attr(data-name); position: absolute; bottom: -25px;
+    font-size: 12px; color: #fff; opacity: 0; transition: 0.3s; font-weight: 500; white-space: nowrap; text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  }
+  .app-btn:hover {
+    transform: scale(1.15) translateY(-10px);
+    background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 10;
+  }
+  .app-btn:hover::after { opacity: 1; transform: translateY(5px); }
+  .icon-svg { width: 40px; height: 40px; }
+  .app-btn.netflix:hover { background: rgba(229,9,20,0.3); border-color: #E50914; }
+  .app-btn.youtube:hover { background: rgba(255,0,0,0.2); border-color: #FF0000; }
+  .app-btn.spotify:hover { background: rgba(29,185,84,0.2); border-color: #1DB954; }
+  .app-btn.prime:hover { background: rgba(0,168,225,0.2); border-color: #00A8E1; }
+
+  /* Indicador Scroll */
+  .scroll-indicator {
+    position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: rgba(255,255,255,0.7); font-size: 11px; font-weight: 400; letter-spacing: 0.1em;
+    text-transform: uppercase; animation: float 2s ease-in-out infinite; z-index: 3; transition: opacity 0.3s;
+  }
+  @keyframes float { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 5px); } }
+
+  /* --- CAPA 2: EVENT HUB --- */
+  .hub-layer {
+    position: absolute; bottom: 0; left: 0; width: 100%; height: 75%;
+    background: rgba(20, 20, 24, 0.85); backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
+    border-radius: 30px 30px 0 0; border-top: 1px solid rgba(255,255,255,0.1); padding: 30px 50px 0 50px;
+    box-shadow: 0 -20px 60px rgba(0,0,0,0.5); z-index: 20;
+    transform: translateY(100%); transition: transform 0.8s cubic-bezier(0.25, 1, 0.3, 1); display: flex; flex-direction: column;
+  }
+  .tv-frame.hub-open .hub-layer { transform: translateY(0); }
+  .hub-top-bar { display: flex; justify-content: center; margin-bottom: 30px; cursor: pointer; }
+  .hub-drag-handle { width: 50px; height: 5px; background: rgba(255,255,255,0.3); border-radius: 10px; }
+  .hub-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; }
+  .hub-title { font-size: 28px; font-weight: 300; color: #fff; letter-spacing: 0.05em; }
+  .hub-title span { font-weight: 600; }
+  .hub-subtitle { font-size: 14px; color: #aaa; margin-top: 8px;}
+  .hub-carousel { display: flex; gap: 24px; overflow-x: auto; padding-bottom: 40px; scroll-behavior: smooth; }
+  .hub-carousel::-webkit-scrollbar { display: none; }
+  .hub-card {
+    min-width: 300px; height: 200px; border-radius: 16px; overflow: hidden; position: relative;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.3); transition: transform 0.4s ease, border-color 0.4s ease;
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.05);
+  }
+  .hub-card:hover { transform: scale(1.03) translateY(-5px); border-color: rgba(255,255,255,0.3); z-index: 5;}
+  .hub-card img { width: 100%; height: 100%; object-fit: cover; }
+  .hub-card-overlay {
+    position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+    padding: 20px; display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .hc-tag { 
+    background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); color: #fff; font-size: 10px; font-weight: 600; padding: 4px 10px; border-radius: 6px; width: fit-content; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .hc-title { color: #fff; font-size: 18px; font-weight: 500; margin-bottom: 4px; }
+  .hc-time { color: #aaa; font-size: 12px; display: flex; align-items: center; gap: 6px;}
+
+  /* --- MODAL DE EMPAREJAMIENTO QR FUNCIONAL --- */
+  .modal-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+  }
+  .modal-overlay.active { opacity: 1; pointer-events: auto; }
+  
+  .qr-modal {
+    background: rgba(25, 25, 28, 0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 24px;
+    padding: 40px; width: 90%; max-width: 450px; text-align: center;
+    transform: translateY(30px) scale(0.95); transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .modal-overlay.active .qr-modal { transform: translateY(0) scale(1); }
+  
+  .qr-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .modal-app-icon { width: 36px; height: 36px; display: flex; justify-content: center; align-items: center;}
+  .modal-title { font-size: 22px; font-weight: 400; color: #fff; }
+  .modal-title span { font-weight: 600; }
+  
+  .modal-desc { font-size: 14px; color: #aaa; margin-bottom: 30px; line-height: 1.5; padding: 0 20px;}
+  
+  /* Contenedor del Código QR Real */
+  .qr-box-container {
+    background: #fff; padding: 16px; border-radius: 16px; 
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    position: relative; overflow: hidden; margin-bottom: 24px;
+  }
+  .qr-box-container img { width: 160px; height: 160px; display: block; border-radius: 4px;}
+  
+  /* Efecto de Escáner Láser */
+  .scanner-line {
+    position: absolute; left: 0; right: 0; top: 0; height: 2px;
+    background: #2563eb;
+    box-shadow: 0 0 15px #2563eb, 0 0 30px #2563eb;
+    animation: scan 2.5s infinite linear;
+    z-index: 10; opacity: 0.8;
+  }
+  @keyframes scan {
+    0% { top: 0; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  .qr-footnote { font-size: 12px; color: #888; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .qr-footnote svg { width: 14px; fill: #4ade80; } 
+
+  .btn-close { 
+    margin-top: 30px; background: transparent; color: #fff; 
+    border: 1px solid rgba(255,255,255,0.2); padding: 10px 30px; border-radius: 30px; 
+    font-size: 14px; cursor: pointer; transition: 0.2s; font-weight: 500; 
+  }
+  .btn-close:hover { background: rgba(255,255,255,0.1); border-color: #fff;}
+
+  /* --- PANEL CMS SIMULADOR --- */
+  .panel { background: #fff; padding: 20px; border-radius: 8px; width: 100%; max-width: 1200px; display: flex; gap: 30px; font-size: 13px; align-items: center; flex-wrap: wrap; margin-top:20px;}
+  .panel-group { display: flex; flex-direction: column; gap: 8px; }
+  .panel-title { font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
+  .cms-controls { display: flex; gap: 10px; align-items: center; }
+  .btn { padding: 8px 16px; border: 1px solid #ccc; background: #f9f9f9; border-radius: 4px; cursor: pointer; transition: 0.2s; font-weight: 500;}
+  .btn:hover { background: #eee; }
+  .btn.active { background: #000; color: #fff; border-color: #000; }
+  .btn-accent { background: #2563eb; color: #fff; border:none; }
+  .btn-accent:hover { background: #1d4ed8; }
+
+</style>
+</head>
+<body>
+
+<div class="tv-frame" id="tv">
+  
+  <!-- CAPA 1: INTERFAZ CINEMÁTICA -->
+  <div class="main-ui-layer">
+    <img id="bgImage" class="bg-image" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2073&q=80" alt="Fondo Habitación">
+    <div class="vignette"></div>
+
+    <div class="header">
+      <div class="logo">Aurelia</div>
+      <div class="room-info">
+        <div class="time" id="clock">--:--</div>
+        <div class="guest">Hab 412</div>
+      </div>
+    </div>
+
+    <!-- Ghost Widget Promocional -->
+    <div class="promo-widget show" id="promoWidget">
+      <div class="promo-text">
+        <div class="promo-greeting"><span id="greetingIcon">🌅</span> <span id="greetingText">Buenos días, Sr. Martínez</span></div>
+        <div class="promo-title" id="promoDesc">¿Desayuno en la cama? Escanee para pedirlo ahora.</div>
+      </div>
+      <div class="promo-qr">
+        <!-- Generador estático para el widget (Abre la web del hotel ficticio) -->
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=https://example.com/roomservice" style="width: 100%; border-radius: 4px;">
+      </div>
+    </div>
+
+    <!-- Dock Apps (AHORA PASAMOS EL DEEP LINK COMO 4º PARÁMETRO) -->
+    <div class="app-launcher">
+      <div class="launcher-title">Seleccione una aplicación para transmitir</div>
+      <div class="dock">
+        <!-- Netflix -->
+        <div class="app-btn netflix" data-name="Netflix" 
+             onclick="openModal('Netflix', '#E50914', '<svg viewBox=\'0 0 24 24\' fill=\'none\'><path d=\'M5 3l14 9-14 9V3z\' fill=\'%23E50914\'/></svg>', 'nflx://')">
+          <img class="icon-svg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'><path d='M5 3l14 9-14 9V3z' fill='%23E50914'/></svg>">
+        </div>
+        <!-- Prime Video -->
+        <div class="app-btn prime" data-name="Prime Video" 
+             onclick="openModal('Prime Video', '#00A8E1', '<svg viewBox=\'0 0 24 24\' fill=\'none\'><path d=\'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z\' fill=\'%2300A8E1\'/></svg>', 'primevideo://')">
+          <img class="icon-svg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z' fill='%2300A8E1'/></svg>">
+        </div>
+        <!-- YouTube -->
+        <div class="app-btn youtube" data-name="YouTube" 
+             onclick="openModal('YouTube', '#FF0000', '<svg viewBox=\'0 0 24 24\' fill=\'none\'><path d=\'M21.58 7.19c-.23-.86-.91-1.54-1.77-1.77C18.25 5 12 5 12 5s-6.25 0-7.81.42c-.86.23-1.54.91-1.77 1.77C2 8.75 2 12 2 12s0 3.25.42 4.81c.23.86.91 1.54 1.77 1.77C5.75 19 12 19 12 19s6.25 0 7.81-.42c.86-.23 1.54-.91 1.77-1.77C22 15.25 22 12 22 12s0-3.25-.42-4.81zM10 15V9l5.2 3-5.2 3z\' fill=\'%23FF0000\'/></svg>', 'vnd.youtube://')">
+          <img class="icon-svg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'><path d='M21.58 7.19c-.23-.86-.91-1.54-1.77-1.77C18.25 5 12 5 12 5s-6.25 0-7.81.42c-.86.23-1.54.91-1.77 1.77C2 8.75 2 12 2 12s0 3.25.42 4.81c.23.86.91 1.54 1.77 1.77C5.75 19 12 19 12 19s6.25 0 7.81-.42c.86-.23 1.54-.91 1.77-1.77C22 15.25 22 12 22 12s0-3.25-.42-4.81zM10 15V9l5.2 3-5.2 3z' fill='%23FF0000'/></svg>">
+        </div>
+        <!-- Spotify -->
+        <div class="app-btn spotify" data-name="Spotify" 
+             onclick="openModal('Spotify', '#1DB954', '<svg viewBox=\'0 0 24 24\' fill=\'none\'><circle cx=\'12\' cy=\'12\' r=\'9\' stroke=\'%231DB954\' stroke-width=\'1.5\'/><path d=\'M8 14.5c2-1 6-1.5 8 0\' stroke=\'%231DB954\' stroke-width=\'1.5\' stroke-linecap=\'round\'/><circle cx=\'12\' cy=\'10\' r=\'2\' fill=\'%231DB954\'/></svg>', 'spotify://')">
+          <img class="icon-svg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'><circle cx='12' cy='12' r='9' stroke='%231DB954' stroke-width='1.5'/><path d='M8 14.5c2-1 6-1.5 8 0' stroke='%231DB954' stroke-width='1.5' stroke-linecap='round'/><circle cx='12' cy='10' r='2' fill='%231DB954'/></svg>">
+        </div>
+      </div>
+    </div>
+
+    <div class="scroll-indicator" id="scrollIndicator">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      <span>Descubrir Hub de Eventos</span>
+    </div>
+  </div>
+
+  <!-- CAPA 2: EVENT HUB -->
+  <div class="hub-layer" id="hubLayer">
+    <div class="hub-top-bar" onclick="toggleHub()"><div class="hub-drag-handle"></div></div>
+    <div class="hub-header">
+      <div><div class="hub-title">Experiencias <span>Aurelia</span></div><div class="hub-subtitle">Explore la agenda del resort y servicios exclusivos para su estancia.</div></div>
+    </div>
+    <div class="hub-carousel">
+      <div class="hub-card">
+        <img src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=600&q=80">
+        <div class="hub-card-overlay"><div class="hc-tag" style="background: rgba(37, 99, 235, 0.4);">BIENESTAR</div><div class="hc-title">Circuito de Aguas Spa</div><div class="hc-time">🕑 Abierto hasta 21:00 PM</div></div>
+      </div>
+      <div class="hub-card">
+        <img src="https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=600&q=80">
+        <div class="hub-card-overlay"><div class="hc-tag" style="background: rgba(185, 28, 28, 0.4);">GASTRONOMÍA</div><div class="hc-title">Menú Degustación</div><div class="hc-time">🕑 Reserva para las 20:30 PM • 📍 Restaurante </div></div>
+      </div>
+      <div class="hub-card">
+        <img src="https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=600&q=80">
+        <div class="hub-card-overlay"><div class="hc-tag" style="background: rgba(217, 119, 6, 0.4);">CONCIERGE</div><div class="hc-title">Late Check-Out</div><div class="hc-time">Extienda su descanso hasta las 16:00</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP MODAL QR (Emparejamiento Deep Link Funcional) -->
+  <div class="modal-overlay" id="castModal">
+    <div class="qr-modal">
+      
+      <div class="qr-header">
+        <div class="modal-app-icon" id="modalIcon"></div>
+        <h2 class="modal-title" id="modalMainTitle">Conectar con <span>App</span></h2>
+      </div>
+      
+      <p class="modal-desc" id="modalDesc">Abra la cámara de su móvil y escanee el código para vincular su cuenta y abrir la app automáticamente.</p>
+      
+      <div class="qr-box-container">
+        <!-- Láser animado CSS -->
+        <div class="scanner-line" id="scannerLine"></div>
+        
+        <!-- IMAGEN DINÁMICA DEL CÓDIGO QR -->
+        <img id="dynamicQR" src="" alt="QR Code Funcional">
+      </div>
+
+      <div class="qr-footnote">
+        <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+        Emparejamiento seguro con Habitación 412
+      </div>
+
+      <button class="btn-close" onclick="closeModal()">Cancelar</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- CONTROLES SIMULADOR -->
+<div class="panel">
+  <div class="panel-group">
+    <div class="panel-title">Mando a Distancia</div>
+    <div class="cms-controls">
+      <button class="btn btn-accent" onclick="toggleHub()">⬇ Bajar / Subir (Hub)</button>
+    </div>
+  </div>
+  <div class="panel-group" style="border-left: 1px solid #eee; padding-left: 30px;">
+    <div class="panel-title">Ciclo del Día</div>
+    <div class="cms-controls">
+      <button class="btn active" onclick="setContext('morning', this)">🌅 Mañana</button>
+      <button class="btn" onclick="setContext('afternoon', this)">☀️ Tarde</button>
+      <button class="btn" onclick="setContext('night', this)">🌙 Noche</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Hub Logic
+  const tvFrame = document.getElementById('tv');
+  const scrollIndicator = document.getElementById('scrollIndicator');
+  let isHubOpen = false;
+
+  function toggleHub() {
+    isHubOpen = !isHubOpen;
+    if (isHubOpen) {
+      tvFrame.classList.add('hub-open');
+      scrollIndicator.style.opacity = '0';
+    } else {
+      tvFrame.classList.remove('hub-open');
+      scrollIndicator.style.opacity = '1';
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && !isHubOpen) toggleHub();
+    else if (e.key === 'ArrowUp' && isHubOpen) toggleHub();
+  });
+
+  // Reloj
+  let currentHour = 8;
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('clock').textContent = 
+      String(currentHour).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  }, 1000);
+  document.getElementById('clock').textContent = "08:" + String(new Date().getMinutes()).padStart(2, '0');
+
+  // CMS Entorno
+  const images = {
+    morning: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2073&q=80',
+    afternoon: 'https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80',
+    night: 'https://images.unsplash.com/photo-1512343864115-fa8340d85cd8?ixlib=rb-4.0.3&auto=format&fit=crop&w=1964&q=80'
+  };
+  const promos = {
+    morning: { icon: '🌅', text: 'Buenos días, Sr. Martínez', desc: '¿Desayuno en la cama? Escanee para pedirlo ahora.' },
+    afternoon: { icon: '☀️', text: 'Buenas tardes, Sr. Martínez', desc: 'Relájese. Escanee para ver opciones y disponibilidad en el Spa.' },
+    night: { icon: '🌙', text: 'Buenas noches, Sr. Martínez', desc: 'Escanee para ver el menú de almohadas y Room Service nocturno.' }
+  };
+
+  function setContext(context, btn) {
+    document.querySelectorAll('.cms-controls .btn:not(.btn-accent)').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if(context === 'morning') currentHour = 8;
+    if(context === 'afternoon') currentHour = 16;
+    if(context === 'night') currentHour = 22;
+    const imgEl = document.getElementById('bgImage');
+    const widget = document.getElementById('promoWidget');
+    imgEl.style.opacity = '0';
+    widget.style.opacity = '0';
+    setTimeout(() => {
+      imgEl.src = images[context];
+      document.getElementById('greetingIcon').textContent = promos[context].icon;
+      document.getElementById('greetingText').textContent = promos[context].text;
+      document.getElementById('promoDesc').textContent = promos[context].desc;
+      setTimeout(() => { imgEl.style.opacity = '0.85'; widget.style.opacity = '1'; }, 200);
+    }, 800);
+  }
+
+  // --- LÓGICA DEL MODAL QR FUNCIONAL ---
+  const modal = document.getElementById('castModal');
+  const scannerLine = document.getElementById('scannerLine');
+  const dynamicQR = document.getElementById('dynamicQR');
+  
+  function openModal(appName, color, svgStr, deepLink) {
+    if(isHubOpen) return;
+    
+    // 1. Cambiar el color del escáner láser según la marca
+    scannerLine.style.background = color;
+    scannerLine.style.boxShadow = `0 0 15px ${color}, 0 0 30px ${color}`;
+
+    // 2. Actualizar Textos e Iconos
+    document.getElementById('modalMainTitle').innerHTML = `<span><span id="modalAppName" style="color:${color}">${appName}</span></span>`;
+    document.getElementById('modalIcon').innerHTML = svgStr;
+    document.getElementById('modalDesc').innerHTML = `Abra la cámara de su móvil y escanee el código para abrir <b>${appName}</b> de forma segura.`;
+
+    // 3. GENERAR EL QR FUNCIONAL CON EL DEEP LINK
+    // Usamos una API gratuita de generación de QR para incrustar el comando (ej: nflx://)
+    const encodedData = encodeURIComponent(deepLink);
+    dynamicQR.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&margin=0&data=${encodedData}`;
+
+    // 4. Mostrar el Modal
+    modal.classList.add('active');
+  }
+
+  function closeModal() { modal.classList.remove('active'); }
+
+</script>
+
+</body>
+</html>
